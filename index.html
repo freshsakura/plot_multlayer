@@ -1,0 +1,1296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>层状结构示意图生成器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --ink: #1f2933;
+      --muted: #667085;
+      --line: #d7dde5;
+      --accent: #2563eb;
+      --accent-soft: #eaf1ff;
+      --danger: #c2410c;
+      --shadow: 0 18px 55px rgba(31, 41, 51, 0.12);
+      --radius: 8px;
+      font-family: "Inter", "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(330px, 410px) 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      padding: 22px;
+      overflow: auto;
+    }
+
+    main {
+      padding: 28px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    h1 {
+      font-size: 22px;
+      line-height: 1.2;
+      margin: 0 0 6px;
+      letter-spacing: 0;
+    }
+
+    .subtle {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 0 0 18px;
+    }
+
+    fieldset {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      margin: 0 0 16px;
+      padding: 14px;
+      background: #fff;
+    }
+
+    legend {
+      padding: 0 7px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #344054;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #3b4654;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 9px;
+      background: #fff;
+      color: var(--ink);
+      min-height: 36px;
+    }
+
+    input[type="color"] {
+      padding: 3px;
+      min-height: 36px;
+    }
+
+    input[type="range"] {
+      padding: 0;
+      min-height: 22px;
+      accent-color: var(--accent);
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      min-height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 46px;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #344054;
+      min-height: 34px;
+    }
+
+    .toolbar,
+    .preview-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 8px 11px;
+      min-height: 36px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:hover {
+      border-color: #b6c0ce;
+      background: #f8fafc;
+    }
+
+    .primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+    }
+
+    .danger {
+      color: var(--danger);
+    }
+
+    .layers {
+      display: grid;
+      gap: 8px;
+    }
+
+    .layer-card {
+      border: 1px solid #d9e0ea;
+      border-radius: var(--radius);
+      padding: 8px;
+      display: grid;
+      gap: 8px;
+      background: #fbfcfe;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    .layer-card.drag-over {
+      border-color: var(--accent);
+      background: #eef5ff;
+    }
+
+    .layer-card.is-picked {
+      border-color: var(--accent);
+      background: #f3f8ff;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .layer-top {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .drag-handle {
+      width: 26px;
+      height: 28px;
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid #d2d9e4;
+      border-radius: 6px;
+      background: #fff;
+      color: #667085;
+      cursor: grab;
+      user-select: none;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .layer-name {
+      font-weight: 800;
+      font-size: 12px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mini-buttons {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-buttons button {
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      line-height: 1;
+    }
+
+    .layer-fields {
+      display: grid;
+      grid-template-columns: minmax(100px, 1.6fr) minmax(64px, 0.7fr) minmax(52px, 0.55fr) 42px 68px;
+      gap: 7px;
+      align-items: end;
+    }
+
+    .layer-fields label,
+    .wedge-fields label {
+      gap: 3px;
+      font-size: 11px;
+    }
+
+    .layer-fields input,
+    .wedge-fields input {
+      min-height: 30px;
+      padding: 5px 7px;
+    }
+
+    .layer-fields input[type="color"] {
+      padding: 2px;
+    }
+
+    .compact-check {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      color: #3b4654;
+    }
+
+    .compact-check input {
+      min-height: 14px;
+      width: 14px;
+    }
+
+    .wedge-fields {
+      display: none;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .layer-card.is-wedge .wedge-fields {
+      display: grid;
+    }
+
+    .layer-card.is-wedge .normal-thickness {
+      display: none;
+    }
+
+    .stage {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-height: 560px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canvas-wrap {
+      width: min(100%, 1050px);
+      padding: 24px;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #fff;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #c9d7ee;
+      background: var(--accent-soft);
+      color: #1e3a8a;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      main {
+        padding: 18px;
+      }
+
+      .stage {
+        min-height: 390px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>层状结构示意图生成器</h1>
+      <p class="subtle">输入材料和厚度，生成类似论文里的伪 3D 多层结构图。第一版偏 p1：干净层状样品图。</p>
+
+      <fieldset>
+        <legend>整体</legend>
+        <div class="grid-2">
+          <label>
+            视角
+            <select id="viewPreset">
+              <option value="classic">右上经典</option>
+              <option value="deep">深透视</option>
+              <option value="flat">浅俯视</option>
+              <option value="left">左上视角</option>
+              <option value="side">厚度强调</option>
+            </select>
+          </label>
+          <label>
+            标签
+            <select id="labelMode">
+              <option value="material">只显示材料</option>
+              <option value="materialThickness">材料 + 厚度</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <label>
+            视觉厚度
+            <select id="heightMode">
+              <option value="uniform">统一示意厚度</option>
+              <option value="mapped">按输入厚度映射</option>
+            </select>
+          </label>
+          <label>
+            字体
+            <select id="fontFamily">
+              <option value="serif">论文 Serif</option>
+              <option value="sans">清爽 Sans</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <label>
+            配色系列
+            <select id="colorPalette">
+              <option value="paper">论文柔和 12 色</option>
+              <option value="oxide">氧化物/金属 12 色</option>
+              <option value="vivid">高对比 12 色</option>
+              <option value="mono">灰阶 10 色</option>
+            </select>
+          </label>
+          <label>
+            自动配色
+            <button id="applyPalette" type="button">按材料重配色</button>
+          </label>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <label>
+            层间距
+            <div class="range-row">
+              <input id="gap" type="range" min="0" max="80" value="34" />
+              <input id="gapValue" type="number" min="0" max="80" value="34" />
+            </div>
+          </label>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <label>
+            示意厚度
+            <input id="uniformHeight" type="number" min="10" max="90" value="42" />
+          </label>
+          <label>
+            线宽
+            <input id="strokeWidth" type="number" min="0" max="5" step="0.25" value="1.8" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>画布</legend>
+        <div class="grid-2">
+          <label>
+            宽
+            <input id="figureWidth" type="number" min="500" max="1800" value="1100" />
+          </label>
+          <label>
+            高
+            <input id="figureHeight" type="number" min="350" max="1300" value="760" />
+          </label>
+        </div>
+        <div class="grid-2" style="margin-top: 10px;">
+          <label>
+            方块宽度
+            <input id="blockWidth" type="number" min="250" max="1000" value="760" />
+          </label>
+          <label>
+            透明度
+            <input id="globalOpacity" type="number" min="0.15" max="1" step="0.05" value="0.9" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>层</legend>
+        <div class="toolbar" style="margin-bottom: 12px;">
+          <span class="badge">从上到下编辑</span>
+          <button class="primary" id="addLayer" type="button">添加层</button>
+        </div>
+        <div class="layers" id="layers"></div>
+        <p class="hint">楔形层会用左/右端厚度生成斜底边；如果视觉厚度选择“统一示意厚度”，楔形比例仍会保留。</p>
+      </fieldset>
+    </aside>
+
+    <main>
+      <div class="preview-head">
+        <div>
+          <h1 style="margin-bottom: 4px;">预览</h1>
+          <p class="footer-note" style="margin: 0;">可以直接导出 SVG 或 PNG，SVG 适合进 Illustrator / PowerPoint 继续改。</p>
+        </div>
+        <div class="button-row">
+          <button id="downloadSvg" type="button">导出 SVG</button>
+          <button id="downloadPng" class="primary" type="button">导出 PNG</button>
+        </div>
+      </div>
+      <section class="stage">
+        <div class="canvas-wrap">
+          <svg id="figure" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="层状结构示意图"></svg>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <template id="layerTemplate">
+    <article class="layer-card">
+      <div class="layer-top">
+        <span class="drag-handle" draggable="true" title="拖动排序" aria-label="拖动排序">↕</span>
+        <div class="layer-name"></div>
+        <div class="mini-buttons">
+          <button type="button" data-action="up" title="上移">↑</button>
+          <button type="button" data-action="down" title="下移">↓</button>
+          <button type="button" data-action="remove" class="danger" title="删除">×</button>
+        </div>
+      </div>
+      <div class="layer-fields">
+        <label>
+          材料
+          <input data-field="material" type="text" />
+        </label>
+        <label class="normal-thickness">
+          厚度
+          <input data-field="thickness" type="number" min="0.01" step="0.1" />
+        </label>
+        <label>
+          单位
+          <input data-field="unit" type="text" />
+        </label>
+        <label>
+          颜色
+          <input data-field="color" type="color" />
+        </label>
+        <label class="compact-check" title="楔形层">
+          <input data-field="wedge" type="checkbox" />
+          楔形
+        </label>
+      </div>
+      <div class="wedge-fields">
+        <label>
+          左端厚度
+          <input data-field="leftThickness" type="number" min="0.01" step="0.1" />
+        </label>
+        <label>
+          右端厚度
+          <input data-field="rightThickness" type="number" min="0.01" step="0.1" />
+        </label>
+        <label>
+          顶面宽度 %
+          <input data-field="topWidth" type="number" min="35" max="100" step="1" />
+        </label>
+        <label>
+          肩部 %
+          <input data-field="shoulder" type="number" min="0" max="35" step="1" />
+        </label>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    const views = {
+      classic: { dx: 145, dy: 125, sideSkew: 0.95, labelX: 0.52 },
+      deep: { dx: 190, dy: 145, sideSkew: 1.0, labelX: 0.52 },
+      flat: { dx: 130, dy: 70, sideSkew: 0.75, labelX: 0.50 },
+      left: { dx: -145, dy: 120, sideSkew: 0.95, labelX: 0.48 },
+      side: { dx: 105, dy: 88, sideSkew: 0.65, labelX: 0.55 }
+    };
+
+    const colorPalettes = {
+      paper: [
+        "#9bd5ef", "#f59aae", "#d9d9d9", "#b7e1c4", "#f6cf7d", "#b9ace6",
+        "#8dd3c7", "#f3b57a", "#c7d3e8", "#c9b18a", "#a8d8ea", "#e6a6c8"
+      ],
+      oxide: [
+        "#7fc8e8", "#ef8f9f", "#d3d3d3", "#86c5b6", "#c49a6c", "#a8a8d8",
+        "#f2c14e", "#91b7d9", "#d69f7e", "#a1d99b", "#d7b5d8", "#bdb76b"
+      ],
+      vivid: [
+        "#4e79a7", "#e15759", "#59a14f", "#f28e2b", "#b07aa1", "#76b7b2",
+        "#edc948", "#ff9da7", "#9c755f", "#bab0ac", "#1f77b4", "#2ca02c"
+      ],
+      mono: [
+        "#f2f2f2", "#dedede", "#cacaca", "#b6b6b6", "#a2a2a2",
+        "#8e8e8e", "#7a7a7a", "#666666", "#525252", "#3e3e3e"
+      ]
+    };
+
+    let layers = [
+      { material: "Pt", thickness: 5, unit: "nm", color: "#9bd5ef", wedge: false, leftThickness: 5, rightThickness: 5, topWidth: 78, shoulder: 8 },
+      { material: "α-Fe2O3", thickness: 30, unit: "nm", color: "#f59aae", wedge: false, leftThickness: 30, rightThickness: 30, topWidth: 78, shoulder: 8 },
+      { material: "Al2O3(0001)", thickness: 500, unit: "μm", color: "#d9d9d9", wedge: false, leftThickness: 500, rightThickness: 500, topWidth: 78, shoulder: 8 }
+    ];
+
+    let draggedLayerIndex = null;
+    let pointerDrag = null;
+    let pickedLayerIndex = null;
+
+    const svg = document.getElementById("figure");
+    const layerRoot = document.getElementById("layers");
+    const template = document.getElementById("layerTemplate");
+    const controls = [
+      "viewPreset", "labelMode", "heightMode", "fontFamily", "gap", "gapValue",
+      "uniformHeight", "strokeWidth", "figureWidth", "figureHeight", "blockWidth", "globalOpacity", "colorPalette"
+    ].reduce((acc, id) => {
+      acc[id] = document.getElementById(id);
+      return acc;
+    }, {});
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const value = parseInt(clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean, 16);
+      return {
+        r: (value >> 16) & 255,
+        g: (value >> 8) & 255,
+        b: value & 255
+      };
+    }
+
+    function rgbToHex({ r, g, b }) {
+      return "#" + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
+    }
+
+    function shade(hex, amount) {
+      const rgb = hexToRgb(hex);
+      return rgbToHex({
+        r: rgb.r + (amount > 0 ? (255 - rgb.r) * amount : rgb.r * amount),
+        g: rgb.g + (amount > 0 ? (255 - rgb.g) * amount : rgb.g * amount),
+        b: rgb.b + (amount > 0 ? (255 - rgb.b) * amount : rgb.b * amount)
+      });
+    }
+
+    function pointsToString(points) {
+      return points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    }
+
+    function svgEl(name, attrs = {}, text = "") {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    function getNumeric(id) {
+      return Number(controls[id].value) || 0;
+    }
+
+    function getScaledView(blockWidth) {
+      const baseView = views[controls.viewPreset.value] || views.classic;
+      const scale = clamp(blockWidth / 760, 0.55, 1.45);
+      return {
+        ...baseView,
+        dx: baseView.dx * scale,
+        dy: baseView.dy * scale
+      };
+    }
+
+    function normalizeLayer(layer) {
+      layer.topWidth = clamp(Number(layer.topWidth) || 78, 35, 100);
+      layer.shoulder = clamp(Number(layer.shoulder) || 8, 0, 35);
+      return layer;
+    }
+
+    function materialKey(material) {
+      return String(material || "").trim().toLowerCase();
+    }
+
+    function currentPalette() {
+      return colorPalettes[controls.colorPalette.value] || colorPalettes.paper;
+    }
+
+    function firstColorForMaterial(material, excludeIndex = -1) {
+      const key = materialKey(material);
+      if (!key) return "";
+      const match = layers.find((candidate, index) => index !== excludeIndex && materialKey(candidate.material) === key && candidate.color);
+      return match ? match.color : "";
+    }
+
+    function nextPaletteColorForNewMaterial() {
+      const palette = currentPalette();
+      const uniqueKeys = new Set(layers.map(layer => materialKey(layer.material)).filter(Boolean));
+      return palette[uniqueKeys.size % palette.length];
+    }
+
+    function syncMaterialColor(material, color) {
+      const key = materialKey(material);
+      if (!key) return;
+      layers.forEach(layer => {
+        if (materialKey(layer.material) === key) {
+          layer.color = color;
+        }
+      });
+    }
+
+    function applyPaletteToMaterials() {
+      const palette = currentPalette();
+      const assigned = new Map();
+      layers.forEach(layer => {
+        const key = materialKey(layer.material);
+        if (!key) return;
+        if (!assigned.has(key)) {
+          assigned.set(key, palette[assigned.size % palette.length]);
+        }
+        layer.color = assigned.get(key);
+      });
+    }
+
+    function enforceSameMaterialColors() {
+      const materialColors = new Map();
+      layers.forEach(layer => {
+        const key = materialKey(layer.material);
+        if (!key) return;
+        if (!materialColors.has(key)) {
+          materialColors.set(key, layer.color || nextPaletteColorForNewMaterial());
+        }
+        layer.color = materialColors.get(key);
+      });
+    }
+
+    function parseThickness(layer, side = "main") {
+      if (side === "left") return Math.max(0.01, Number(layer.leftThickness) || Number(layer.thickness) || 1);
+      if (side === "right") return Math.max(0.01, Number(layer.rightThickness) || Number(layer.thickness) || 1);
+      return Math.max(0.01, Number(layer.thickness) || 1);
+    }
+
+    function visualHeight(thickness, allThicknesses) {
+      const mode = controls.heightMode.value;
+      const uniform = getNumeric("uniformHeight") || 42;
+      if (mode === "uniform") return uniform;
+      const values = allThicknesses.filter(v => Number.isFinite(v) && v > 0);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      if (!Number.isFinite(min) || min === max) return uniform;
+      const t = (Math.log10(thickness) - Math.log10(min)) / (Math.log10(max) - Math.log10(min));
+      return 22 + t * 58;
+    }
+
+    function getLayerHeights(layer, allThicknesses) {
+      if (!layer.wedge) {
+        const h = visualHeight(parseThickness(layer), allThicknesses);
+        return { left: h, right: h };
+      }
+      const leftRaw = parseThickness(layer, "left");
+      const rightRaw = parseThickness(layer, "right");
+      if (controls.heightMode.value === "mapped") {
+        return {
+          left: visualHeight(leftRaw, allThicknesses),
+          right: visualHeight(rightRaw, allThicknesses)
+        };
+      }
+      const maxRaw = Math.max(leftRaw, rightRaw);
+      const base = getNumeric("uniformHeight") || 42;
+      return {
+        left: clamp(base * leftRaw / maxRaw, 10, 90),
+        right: clamp(base * rightRaw / maxRaw, 10, 90)
+      };
+    }
+
+    function labelParts(layer) {
+      if (controls.labelMode.value === "materialThickness") {
+        if (layer.wedge) {
+          return {
+            material: layer.material,
+            suffix: ` (${layer.leftThickness}-${layer.rightThickness} ${layer.unit})`
+          };
+        }
+        return {
+          material: layer.material,
+          suffix: ` (${layer.thickness} ${layer.unit})`
+        };
+      }
+      return { material: layer.material, suffix: "" };
+    }
+
+    function shouldStartChemicalSubscript(chars, index, bracketDepth, previousWasSubscript) {
+      if (bracketDepth > 0 || !/\d/.test(chars[index])) return false;
+      if (previousWasSubscript) return true;
+      const previous = chars[index - 1] || "";
+      return /[A-Za-zα-ωΑ-Ω]/.test(previous);
+    }
+
+    function appendFormulaTspans(text, formula, fontSize) {
+      const chars = Array.from(formula || "");
+      let bracketDepth = 0;
+      let previousWasSubscript = false;
+      chars.forEach((char, index) => {
+        if ("([{".includes(char)) {
+          bracketDepth += 1;
+          previousWasSubscript = false;
+        }
+
+        const isDecimalInSubscript = char === "." && previousWasSubscript && bracketDepth === 0 && /\d/.test(chars[index + 1] || "");
+        const isSubscript = shouldStartChemicalSubscript(chars, index, bracketDepth, previousWasSubscript) || isDecimalInSubscript;
+        const tspan = svgEl("tspan", {
+          "font-size": isSubscript ? fontSize * 0.62 : fontSize,
+          "baseline-shift": isSubscript ? "sub" : "baseline"
+        }, char);
+        text.append(tspan);
+
+        if (")]}".includes(char)) {
+          bracketDepth = Math.max(0, bracketDepth - 1);
+          previousWasSubscript = false;
+        } else {
+          previousWasSubscript = isSubscript;
+        }
+      });
+    }
+
+    function createLabelText(x, y, fontSize, parts) {
+      const text = svgEl("text", {
+        x,
+        y,
+        "text-anchor": "middle",
+        "dominant-baseline": "middle",
+        fill: "#111827",
+        "font-size": fontSize,
+        "font-weight": "650",
+        "font-family": controls.fontFamily.value === "serif" ? "Times New Roman, SimSun, serif" : "Inter, Microsoft YaHei, Arial, sans-serif"
+      });
+      appendFormulaTspans(text, parts.material, fontSize);
+      if (parts.suffix) {
+        text.append(svgEl("tspan", {
+          "font-size": fontSize * 0.72,
+          "baseline-shift": "baseline"
+        }, parts.suffix));
+      }
+      return text;
+    }
+
+    function drawLayer(group, layer, geom, view, allThicknesses) {
+      const { x, yTop, width } = geom;
+      const strokeWidth = Math.max(0, getNumeric("strokeWidth"));
+      const opacity = clamp(Number(controls.globalOpacity.value) || 1, 0.15, 1);
+      const heights = getLayerHeights(layer, allThicknesses);
+      const hLeft = heights.left;
+      const hRight = heights.right;
+      const dx = view.dx;
+      const dy = view.dy;
+      const hMin = Math.min(hLeft, hRight);
+
+      const topRatio = layer.wedge ? clamp(Number(layer.topWidth) || 78, 35, 100) / 100 : 1;
+      const topInset = (width - width * topRatio) / 2;
+      const shoulderInset = layer.wedge
+        ? Math.min(topInset * 0.72, width * clamp(Number(layer.shoulder) || 8, 0, 35) / 100)
+        : 0;
+      const shoulderDrop = layer.wedge ? hMin * 0.34 : 0;
+
+      const frontTopLeft = { x: x + topInset, y: yTop };
+      const frontTopRight = { x: x + width - topInset, y: yTop };
+      const frontBottomRight = { x: x + width, y: yTop + hRight };
+      const frontBottomLeft = { x, y: yTop + hLeft };
+      const backTopLeft = { x: x + dx, y: yTop - dy };
+      const backTopRight = { x: x + width + dx, y: yTop - dy };
+      const backBottomRight = { x: x + width + dx, y: yTop + hRight - dy };
+      const backBottomLeft = { x: x + dx, y: yTop + hLeft - dy };
+      const frontShoulderLeft = { x: x + shoulderInset, y: yTop + shoulderDrop };
+      const frontShoulderRight = { x: x + width - shoulderInset, y: yTop + shoulderDrop };
+      const backShoulderLeft = { x: x + shoulderInset + dx, y: yTop + shoulderDrop - dy };
+      const backShoulderRight = { x: x + width - shoulderInset + dx, y: yTop + shoulderDrop - dy };
+      const topBackLeft = { x: x + topInset + dx, y: yTop - dy };
+      const topBackRight = { x: x + width - topInset + dx, y: yTop - dy };
+
+      const top = svgEl("polygon", {
+        points: pointsToString([frontTopLeft, frontTopRight, topBackRight, topBackLeft]),
+        fill: shade(layer.color, 0.18),
+        stroke: shade(layer.color, -0.12),
+        "stroke-width": strokeWidth,
+        "stroke-linejoin": "round",
+        opacity
+      });
+
+      const visibleSide = dx >= 0
+        ? (layer.wedge
+          ? [frontTopRight, topBackRight, backShoulderRight, backBottomRight, frontBottomRight, frontShoulderRight]
+          : [frontTopRight, topBackRight, backBottomRight, frontBottomRight])
+        : (layer.wedge
+          ? [frontTopLeft, topBackLeft, backShoulderLeft, backBottomLeft, frontBottomLeft, frontShoulderLeft]
+          : [frontTopLeft, topBackLeft, backBottomLeft, frontBottomLeft]);
+
+      const side = svgEl("polygon", {
+        points: pointsToString(visibleSide),
+        fill: shade(layer.color, -0.20),
+        stroke: shade(layer.color, -0.16),
+        "stroke-width": strokeWidth,
+        "stroke-linejoin": "round",
+        opacity
+      });
+
+      const frontPoints = layer.wedge
+        ? [frontTopLeft, frontTopRight, frontShoulderRight, frontBottomRight, frontBottomLeft, frontShoulderLeft]
+        : [frontTopLeft, frontTopRight, frontBottomRight, frontBottomLeft];
+      const front = svgEl("polygon", {
+        points: pointsToString(frontPoints),
+        fill: layer.color,
+        stroke: shade(layer.color, -0.20),
+        "stroke-width": strokeWidth,
+        "stroke-linejoin": "round",
+        opacity
+      });
+
+      group.append(top, side, front);
+
+      const label = labelParts(layer);
+      const labelY = yTop + (hLeft + hRight) / (layer.wedge ? 2.5 : 4) + 10;
+      const labelX = x + width * view.labelX;
+      const text = createLabelText(labelX, labelY, clamp(hMin * 0.58, 18, 45), label);
+      group.append(text);
+    }
+
+    function render() {
+      enforceSameMaterialColors();
+      const figureWidth = getNumeric("figureWidth") || 1100;
+      const figureHeight = getNumeric("figureHeight") || 760;
+      const blockWidth = getNumeric("blockWidth") || 760;
+      const gap = getNumeric("gap") || 0;
+      const view = getScaledView(blockWidth);
+
+      svg.setAttribute("viewBox", `0 0 ${figureWidth} ${figureHeight}`);
+      svg.setAttribute("width", figureWidth);
+      svg.setAttribute("height", figureHeight);
+      svg.innerHTML = "";
+
+      const allThicknesses = layers.flatMap(layer => layer.wedge
+        ? [parseThickness(layer, "left"), parseThickness(layer, "right")]
+        : [parseThickness(layer)]
+      );
+
+      const heights = layers.map(layer => getLayerHeights(layer, allThicknesses));
+      const totalFrontHeight = heights.reduce((sum, h) => sum + Math.max(h.left, h.right), 0) + gap * Math.max(0, layers.length - 1);
+      const xBase = (figureWidth - blockWidth - Math.abs(view.dx)) / 2 + Math.max(0, -view.dx);
+      let currentBottom = (figureHeight + totalFrontHeight + view.dy * 0.5) / 2;
+      currentBottom = clamp(currentBottom, totalFrontHeight + view.dy + 20, figureHeight - 42);
+
+      const layerGroup = svgEl("g");
+      const positions = [];
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const h = Math.max(heights[i].left, heights[i].right);
+        const yTop = currentBottom - h;
+        positions[i] = { yTop };
+        currentBottom = yTop - gap;
+      }
+
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const group = svgEl("g");
+        drawLayer(group, layers[i], {
+          x: xBase,
+          yTop: positions[i].yTop,
+          width: blockWidth
+        }, view, allThicknesses);
+        layerGroup.append(group);
+      }
+      svg.append(layerGroup);
+    }
+
+    function syncGap(source) {
+      const value = clamp(Number(source.value) || 0, 0, 80);
+      controls.gap.value = value;
+      controls.gapValue.value = value;
+    }
+
+    function clearDragOver() {
+      layerRoot.querySelectorAll(".drag-over").forEach(card => card.classList.remove("drag-over"));
+    }
+
+    function clearPickedLayer() {
+      pickedLayerIndex = null;
+      layerRoot.querySelectorAll(".is-picked").forEach(card => card.classList.remove("is-picked"));
+    }
+
+    function reorderLayer(from, to) {
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return;
+      if (from < 0 || from >= layers.length || to < 0 || to >= layers.length) return;
+      const [moved] = layers.splice(from, 1);
+      layers.splice(to, 0, moved);
+      clearPickedLayer();
+      renderLayerEditor();
+      render();
+    }
+
+    function updateDragTarget(clientX, clientY) {
+      if (!pointerDrag) return;
+      clearDragOver();
+      const targetCard = document.elementFromPoint(clientX, clientY)?.closest(".layer-card");
+      if (!targetCard) return;
+      pointerDrag.to = Number(targetCard.dataset.index);
+      targetCard.classList.add("drag-over");
+    }
+
+    function finishPointerDrag() {
+      if (!pointerDrag) return;
+      const { from, to } = pointerDrag;
+      pointerDrag = null;
+      clearDragOver();
+      reorderLayer(from, to);
+    }
+
+    function renderLayerEditor() {
+      layerRoot.innerHTML = "";
+      layers.forEach((layer, index) => {
+        normalizeLayer(layer);
+        const node = template.content.firstElementChild.cloneNode(true);
+        node.dataset.index = index;
+        node.classList.toggle("is-wedge", Boolean(layer.wedge));
+        node.classList.toggle("is-picked", pickedLayerIndex === index);
+        node.querySelector(".layer-name").textContent = `${index + 1}. ${layer.material || "未命名层"}`;
+
+        const dragHandle = node.querySelector(".drag-handle");
+        dragHandle.addEventListener("click", event => {
+          event.stopPropagation();
+          if (pickedLayerIndex === index) {
+            clearPickedLayer();
+          } else {
+            clearPickedLayer();
+            pickedLayerIndex = index;
+            node.classList.add("is-picked");
+          }
+        });
+
+        node.addEventListener("click", event => {
+          if (pickedLayerIndex === null || pickedLayerIndex === index) return;
+          if (event.target.closest("input, button, .drag-handle")) return;
+          reorderLayer(pickedLayerIndex, index);
+        });
+
+        dragHandle.addEventListener("mousedown", event => {
+          if (pointerDrag || event.button !== 0) return;
+          pointerDrag = { from: index, to: index, pointerId: null };
+          node.classList.add("drag-over");
+          event.preventDefault();
+        });
+
+        dragHandle.addEventListener("pointerdown", event => {
+          if (event.button !== 0) return;
+          pointerDrag = { from: index, to: index, pointerId: event.pointerId };
+          dragHandle.setPointerCapture(event.pointerId);
+          node.classList.add("drag-over");
+          event.preventDefault();
+        });
+
+        dragHandle.addEventListener("pointermove", event => {
+          if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
+          event.preventDefault();
+          updateDragTarget(event.clientX, event.clientY);
+        });
+
+        dragHandle.addEventListener("pointerup", event => {
+          if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
+          dragHandle.releasePointerCapture(event.pointerId);
+          finishPointerDrag();
+        });
+
+        dragHandle.addEventListener("pointercancel", () => {
+          pointerDrag = null;
+          clearDragOver();
+        });
+
+        dragHandle.addEventListener("dragstart", event => {
+          draggedLayerIndex = index;
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(index));
+        });
+
+        node.addEventListener("dragover", event => {
+          event.preventDefault();
+          if (draggedLayerIndex !== null && draggedLayerIndex !== index) {
+            node.classList.add("drag-over");
+          }
+        });
+
+        node.addEventListener("dragleave", () => {
+          node.classList.remove("drag-over");
+        });
+
+        node.addEventListener("drop", event => {
+          event.preventDefault();
+          node.classList.remove("drag-over");
+          const from = draggedLayerIndex;
+          draggedLayerIndex = null;
+          reorderLayer(from, index);
+        });
+
+        dragHandle.addEventListener("dragend", () => {
+          draggedLayerIndex = null;
+          clearDragOver();
+        });
+
+        node.querySelectorAll("[data-field]").forEach(input => {
+          const field = input.dataset.field;
+          if (input.type === "checkbox") {
+            input.checked = Boolean(layer[field]);
+          } else {
+            input.value = layer[field];
+          }
+
+          input.addEventListener("input", () => {
+            if (input.type === "checkbox") {
+              layer[field] = input.checked;
+              node.classList.toggle("is-wedge", input.checked);
+            } else if (input.type === "number") {
+              layer[field] = Number(input.value);
+            } else {
+              layer[field] = input.value;
+            }
+
+            if (field === "material") {
+              const existingColor = firstColorForMaterial(layer.material, index);
+              if (existingColor) {
+                layer.color = existingColor;
+              } else if (!layer.color) {
+                layer.color = nextPaletteColorForNewMaterial();
+              }
+              const colorInput = node.querySelector('[data-field="color"]');
+              if (colorInput) colorInput.value = layer.color;
+            }
+
+            if (field === "color") {
+              syncMaterialColor(layer.material, layer.color);
+              layerRoot.querySelectorAll(".layer-card").forEach((card, cardIndex) => {
+                if (cardIndex !== index && materialKey(layers[cardIndex].material) === materialKey(layer.material)) {
+                  const colorInput = card.querySelector('[data-field="color"]');
+                  if (colorInput) colorInput.value = layer.color;
+                }
+              });
+            }
+
+            node.querySelector(".layer-name").textContent = `${index + 1}. ${layer.material || "未命名层"}`;
+            render();
+          });
+        });
+
+        node.querySelectorAll("[data-action]").forEach(button => {
+          button.addEventListener("click", () => {
+            const action = button.dataset.action;
+            if (action === "remove") {
+              layers.splice(index, 1);
+            }
+            if (action === "up" && index > 0) {
+              [layers[index - 1], layers[index]] = [layers[index], layers[index - 1]];
+            }
+            if (action === "down" && index < layers.length - 1) {
+              [layers[index + 1], layers[index]] = [layers[index], layers[index + 1]];
+            }
+            renderLayerEditor();
+            render();
+          });
+        });
+
+        layerRoot.append(node);
+      });
+    }
+
+    function addLayer() {
+      const layerNumber = layers.length + 1;
+      layers.unshift({
+        material: `Layer ${layerNumber}`,
+        thickness: 10,
+        unit: "nm",
+        color: nextPaletteColorForNewMaterial(),
+        wedge: false,
+        leftThickness: 5,
+        rightThickness: 20,
+        topWidth: 78,
+        shoulder: 8
+      });
+      renderLayerEditor();
+      render();
+    }
+
+    function serializeSvg() {
+      const clone = svg.cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("version", "1.1");
+      const source = new XMLSerializer().serializeToString(clone);
+      return `<?xml version="1.0" encoding="UTF-8"?>\n${source}`;
+    }
+
+    function downloadBlob(blob, filename) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 500);
+    }
+
+    function downloadSvg() {
+      const blob = new Blob([serializeSvg()], { type: "image/svg+xml;charset=utf-8" });
+      downloadBlob(blob, "layered-structure.svg");
+    }
+
+    function downloadPng() {
+      const source = serializeSvg();
+      const image = new Image();
+      const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const scale = 2;
+      const width = Number(svg.getAttribute("width"));
+      const height = Number(svg.getAttribute("height"));
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.drawImage(image, 0, 0);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(pngBlob => downloadBlob(pngBlob, "layered-structure.png"), "image/png");
+      };
+      image.src = url;
+    }
+
+    document.getElementById("addLayer").addEventListener("click", addLayer);
+    document.getElementById("downloadSvg").addEventListener("click", downloadSvg);
+    document.getElementById("downloadPng").addEventListener("click", downloadPng);
+    document.getElementById("applyPalette").addEventListener("click", () => {
+      applyPaletteToMaterials();
+      renderLayerEditor();
+      render();
+    });
+
+    document.addEventListener("mousemove", event => {
+      if (!pointerDrag || pointerDrag.pointerId !== null) return;
+      event.preventDefault();
+      updateDragTarget(event.clientX, event.clientY);
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (!pointerDrag || pointerDrag.pointerId !== null) return;
+      finishPointerDrag();
+    });
+
+    Object.values(controls).forEach(control => {
+      control.addEventListener("input", () => {
+        if (control === controls.gap || control === controls.gapValue) syncGap(control);
+        if (control === controls.colorPalette) {
+          applyPaletteToMaterials();
+          renderLayerEditor();
+        }
+        render();
+      });
+      control.addEventListener("change", () => {
+        if (control === controls.colorPalette) {
+          applyPaletteToMaterials();
+          renderLayerEditor();
+        }
+        render();
+      });
+    });
+
+    syncGap(controls.gap);
+    enforceSameMaterialColors();
+    renderLayerEditor();
+    render();
+  </script>
+</body>
+</html>
